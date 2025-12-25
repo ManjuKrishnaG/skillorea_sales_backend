@@ -1,0 +1,40 @@
+pipeline {
+    agent any
+    environment {
+        TARGET_SERVER = 'ubuntu@13.234.3.213'
+        BACKEND_DIR = '/home/ubuntu/Skillorea_Sales_Backend'
+        BACKEND_SERVICE_NAME = 'SkilloreaSales_Backend'
+    }
+    stages {
+        stage('Checkout Backend Code') {
+            steps {
+                checkout scm
+            }
+        }
+        stage('Deploy Backend to EC2') {
+            steps {
+                script {
+                    sh """
+                    scp -r ./* ${TARGET_SERVER}:${BACKEND_DIR}/
+                    """
+                    sh """
+                    ssh ${TARGET_SERVER} << EOF
+cd ${BACKEND_DIR}
+rm -rf node_modules package-lock.json
+npm install
+pm2 restart ${BACKEND_SERVICE_NAME} || pm2 start app.js --name "${BACKEND_SERVICE_NAME}"
+EOF
+                    """
+                }
+            }
+        }
+    }
+    post {
+        success {
+            echo 'Backend deployed and Service Restarted Successfully!'
+        }
+        failure {
+            echo 'Backend deployment failed. Please check the logs.'
+        }
+    }
+}
